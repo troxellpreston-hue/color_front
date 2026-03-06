@@ -240,6 +240,7 @@ Behavior:
 
 - trainer panel hides during active player matches
 - trainer panel shows while training or when match is not actively running
+- playable neutral placement highlights are visible only in player-vs-AI mode
 
 ## Persistence
 

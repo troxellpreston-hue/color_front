@@ -1809,12 +1809,7 @@
   }
 
   function drawGrid() {
-    const showPlayableHighlights = !(
-      trainer &&
-      trainer.running &&
-      state.mode === "ai_vs_ai" &&
-      getTrainerPlaybackSelection().watch
-    );
+    const showPlayableHighlights = state.mode === "player_vs_ai";
 
     for (let y = 0; y < GRID_H; y += 1) {
       for (let x = 0; x < GRID_W; x += 1) {

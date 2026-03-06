@@ -72,6 +72,7 @@ Watch mode notes:
 
 - Top HUD: energy, income, territory, selected tool, difficulty, core status, pause
 - Top composition bar: blue connected fortified, blue connected occupied, blue isolated, neutral, red isolated, red connected occupied, red connected fortified
+- Playable neutral-cell highlights are shown only in live player-vs-AI matches (hidden in AI-vs-AI training/watch modes)
 - Bottom toolbar: tool selection + status messages
 - Training panel is hidden while a live player match is in progress; visible when match ends or while training runs
 
