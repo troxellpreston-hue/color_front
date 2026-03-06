@@ -198,7 +198,12 @@ In-browser evolutionary loop:
 - reproducible seeds
 - side-swapped evaluation
 - opponents: current champion and Easy baseline
-- ranking: wins first, avg win time tie-break
+- ranking:
+  - wins first
+  - lower average win time
+  - higher average connected-territory edge at match end
+  - higher average connected-strength edge at match end
+  - fewer timeout games
 - selection: elitism + mutation from top performers
 
 Playback modes:

@@ -50,7 +50,12 @@ Self-play evolution is built in:
 - Configurable generations / candidates / games per candidate
 - Candidate evaluation with fixed seeds + side swapping
 - Opponents during eval: current champion and Easy baseline
-- Fitness: win count, tie-break by lower average win time
+- Fitness ranking:
+  - wins first
+  - lower average win time
+  - higher average connected-territory edge at game end
+  - higher average connected-strength edge at game end
+  - fewer timeout games
 - Controls: Start / Pause / Stop, speed (`1x/4x/8x/16x/32x/Instant`), watch toggle
 - Live status/leaderboard/config panels
 - AI-vs-AI timeout safety at `900s` simulation time

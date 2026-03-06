@@ -2194,9 +2194,17 @@
 
     state.paused = false;
     overlay.classList.add("hidden");
+    const timedOut = state.elapsedTime >= HEADLESS_MAX_SECONDS;
     return {
       winnerOwner: state.winnerOwner,
       elapsed: state.elapsedTime,
+      timedOut,
+      final: {
+        playerConnectedTerritory: state.playerConnectedTerritory,
+        aiConnectedTerritory: state.aiConnectedTerritory,
+        playerConnectedStrength: state.playerConnectedStrength,
+        aiConnectedStrength: state.aiConnectedStrength,
+      },
     };
   }
 
@@ -2204,6 +2212,9 @@
     let wins = 0;
     let winTimeTotal = 0;
     let winCount = 0;
+    let timeoutCount = 0;
+    let territoryEdgeTotal = 0;
+    let strengthEdgeTotal = 0;
 
     for (let i = 0; i < seeds.length; i += 1) {
       while (trainer && trainer.paused && trainer.running && !trainer.stopRequested) {
@@ -2240,12 +2251,27 @@
         winCount += 1;
         winTimeTotal += result.elapsed;
       }
+
+      if (result.timedOut) {
+        timeoutCount += 1;
+      }
+      const candidateTerritory = candidateAsPlayer ? result.final.playerConnectedTerritory : result.final.aiConnectedTerritory;
+      const opponentTerritory = candidateAsPlayer ? result.final.aiConnectedTerritory : result.final.playerConnectedTerritory;
+      territoryEdgeTotal += candidateTerritory - opponentTerritory;
+
+      const candidateStrength = candidateAsPlayer ? result.final.playerConnectedStrength : result.final.aiConnectedStrength;
+      const opponentStrength = candidateAsPlayer ? result.final.aiConnectedStrength : result.final.playerConnectedStrength;
+      const maxStrengthTotal = GRID_W * GRID_H * MAX_STRENGTH;
+      strengthEdgeTotal += (candidateStrength - opponentStrength) / maxStrengthTotal;
     }
 
     return {
       wins,
       games: seeds.length,
       avgWinTime: winCount ? winTimeTotal / winCount : Number.POSITIVE_INFINITY,
+      timeouts: timeoutCount,
+      avgTerritoryEdge: seeds.length ? territoryEdgeTotal / seeds.length : 0,
+      avgStrengthEdge: seeds.length ? strengthEdgeTotal / seeds.length : 0,
     };
   }
 
@@ -2254,7 +2280,19 @@
       if (b.stats.wins !== a.stats.wins) {
         return b.stats.wins - a.stats.wins;
       }
-      return a.stats.avgWinTime - b.stats.avgWinTime;
+      if (a.stats.avgWinTime !== b.stats.avgWinTime) {
+        return a.stats.avgWinTime - b.stats.avgWinTime;
+      }
+      if (b.stats.avgTerritoryEdge !== a.stats.avgTerritoryEdge) {
+        return b.stats.avgTerritoryEdge - a.stats.avgTerritoryEdge;
+      }
+      if (b.stats.avgStrengthEdge !== a.stats.avgStrengthEdge) {
+        return b.stats.avgStrengthEdge - a.stats.avgStrengthEdge;
+      }
+      if (a.stats.timeouts !== b.stats.timeouts) {
+        return a.stats.timeouts - b.stats.timeouts;
+      }
+      return a.profile.id.localeCompare(b.profile.id);
     });
   }
 
@@ -2263,7 +2301,7 @@
     return top
       .map(
         (entry, idx) =>
-          `${idx + 1}. ${entry.profile.label} (${entry.profile.id}) - ${entry.stats.wins}/${entry.stats.games} wins, avg win ${(Number.isFinite(entry.stats.avgWinTime) ? entry.stats.avgWinTime.toFixed(1) : "n/a")}s`
+          `${idx + 1}. ${entry.profile.label} (${entry.profile.id}) - ${entry.stats.wins}/${entry.stats.games} wins, avg win ${(Number.isFinite(entry.stats.avgWinTime) ? entry.stats.avgWinTime.toFixed(1) : "n/a")}s, edge ${(entry.stats.avgTerritoryEdge * 100).toFixed(2)}%, t/o ${entry.stats.timeouts}`
       )
       .join("\n");
   }
@@ -2275,7 +2313,7 @@
     return results
       .map(
         (entry, idx) =>
-          `${idx + 1}. ${entry.profile.id.padEnd(12)}  wins ${String(entry.stats.wins).padStart(2)}/${entry.stats.games}  avg ${Number.isFinite(entry.stats.avgWinTime) ? entry.stats.avgWinTime.toFixed(1) : "n/a"}s`
+          `${idx + 1}. ${entry.profile.id.padEnd(12)}  wins ${String(entry.stats.wins).padStart(2)}/${entry.stats.games}  avg ${Number.isFinite(entry.stats.avgWinTime) ? entry.stats.avgWinTime.toFixed(1) : "n/a"}s  edge ${(entry.stats.avgTerritoryEdge * 100).toFixed(2)}%  to ${String(entry.stats.timeouts).padStart(2)}`
       )
       .join("\n");
   }
