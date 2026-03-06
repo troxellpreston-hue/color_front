@@ -34,7 +34,7 @@ body {
 
 .hud {
   display: grid;
-  grid-template-columns: repeat(6, minmax(100px, 1fr));
+  grid-template-columns: repeat(7, minmax(100px, 1fr));
   gap: 8px;
   padding: 10px;
   border-bottom: 2px solid #2f4f87;
@@ -59,6 +59,27 @@ body {
   font-size: 18px;
   font-weight: 700;
   color: var(--accent);
+}
+
+.hud-action {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+}
+
+#pause-button {
+  border: 2px solid #8ab4ff;
+  background: linear-gradient(#2b5aa0, #1a3563);
+  color: var(--ink);
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#pause-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .playfield-wrap {
@@ -116,7 +137,7 @@ body {
 
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(100px, 1fr)) 1.8fr;
+  grid-template-columns: repeat(5, minmax(100px, 1fr)) 1.8fr;
   gap: 8px;
   padding: 10px;
   border-top: 2px solid #2f4f87;

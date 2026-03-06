@@ -46,10 +46,16 @@
       lifespan: 1.5,
       tick: 0,
     },
+    sapper: {
+      label: "Sapper",
+      cost: 24,
+      lifespan: 10,
+      tick: 0.3,
+    },
   };
 
   const MATCH_SECONDS = 180;
-  const DOMINATION_TARGET = 0.6;
+  const DOMINATION_TARGET = 0.7;
   const DOMINATION_HOLD_SECONDS = 8;
 
   const BASES = {
@@ -65,6 +71,7 @@
   const statusTitle = document.getElementById("status-title");
   const statusText = document.getElementById("status-text");
   const restartButton = document.getElementById("restart-button");
+  const pauseButton = document.getElementById("pause-button");
   const messageEl = document.getElementById("message");
 
   const hud = {
@@ -279,6 +286,38 @@
     setCell(x, y, toolOwner, captureStrength);
   }
 
+  function neutralizeCell(toolOwner, x, y, basePower, fortifiedEnemyBonus = 0) {
+    if (!inBounds(x, y)) {
+      return;
+    }
+
+    const current = ownerAt(x, y);
+    if (current === OWNERS.NEUTRAL) {
+      return;
+    }
+
+    const currentStrength = strengthAt(x, y);
+    if (currentStrength <= 0) {
+      setCell(x, y, OWNERS.NEUTRAL, 0);
+      return;
+    }
+
+    let totalPower = basePower;
+    const enemyFortified =
+      current !== toolOwner &&
+      currentStrength >= FORTIFIED_THRESHOLD;
+    if (enemyFortified) {
+      totalPower += fortifiedEnemyBonus;
+    }
+
+    const next = currentStrength - totalPower;
+    if (next <= 0) {
+      setCell(x, y, OWNERS.NEUTRAL, 0);
+    } else {
+      setStrength(x, y, next);
+    }
+  }
+
   function applyBurst(tool, radius, aggressive = false) {
     const mode = aggressive ? "aggressive" : "normal";
     for (let y = tool.y - radius; y <= tool.y + radius; y += 1) {
@@ -294,6 +333,31 @@
 
   function updateBalloon(tool) {
     applyBurst(tool, 3, false);
+  }
+
+  function getEnemyOwner(owner) {
+    return owner === OWNERS.PLAYER ? OWNERS.AI : OWNERS.PLAYER;
+  }
+
+  function getEnemyFriction(tool) {
+    if (tool.type !== "drill" && tool.type !== "chomper") {
+      return { tickMult: 1, ageBurn: 0 };
+    }
+
+    const currentOwner = ownerAt(tool.headX, tool.headY);
+    const enemyOwner = getEnemyOwner(tool.owner);
+    if (currentOwner !== enemyOwner) {
+      return { tickMult: 1, ageBurn: 0 };
+    }
+
+    const currentStrength = strengthAt(tool.headX, tool.headY);
+    if (currentStrength >= FORTIFIED_THRESHOLD) {
+      if (tool.type === "drill") {
+        return { tickMult: 1.6, ageBurn: 0.44 };
+      }
+      return { tickMult: 1.6, ageBurn: 0.1 };
+    }
+    return { tickMult: 1.25, ageBurn: 0.04 };
   }
 
   function updateDrill(tool) {
@@ -347,6 +411,18 @@
     paintCell(tool.owner, tool.headX, tool.headY - 1, "normal");
   }
 
+  function updateSapper(tool) {
+    for (let y = tool.y - 4; y <= tool.y + 4; y += 1) {
+      for (let x = tool.x - 4; x <= tool.x + 4; x += 1) {
+        const dx = x - tool.x;
+        const dy = y - tool.y;
+        if (dx * dx + dy * dy <= 16) {
+          neutralizeCell(tool.owner, x, y, 18, 0);
+        }
+      }
+    }
+  }
+
   function updateBomb(tool, dt) {
     tool.fuse -= dt;
     if (!tool.exploded && tool.fuse <= 0) {
@@ -357,8 +433,8 @@
           const dy = y - tool.y;
           if (dx * dx + dy * dy <= 16) {
             // Assumption: bomb mostly strips existing ownership to neutral instead of direct recolor.
-            paintCell(tool.owner, x, y, "neutralize");
-            if (Math.random() < 0.22) {
+            neutralizeCell(tool.owner, x, y, 22, 8);
+            if (Math.random() < 0.15) {
               paintCell(tool.owner, x, y, "aggressive");
             }
           }
@@ -476,6 +552,7 @@
       playerFortified: 0,
       aiFortified: 0,
       matchStarted: false,
+      paused: false,
     };
 
     applyBaseSeed();
@@ -489,6 +566,14 @@
     state.matchStarted = true;
     startOverlay.classList.add("hidden");
     setMessage("Click the map to place the selected tool.");
+  }
+
+  function togglePause() {
+    if (state.gameOver || !state.matchStarted) {
+      return;
+    }
+    state.paused = !state.paused;
+    setMessage(state.paused ? "Match paused." : "Match resumed.");
   }
 
   function updateEconomy(dt) {
@@ -604,6 +689,20 @@
     return frontier;
   }
 
+  function findFortifiedEnemyFrontier(owner) {
+    const frontier = findOwnerFrontier(owner);
+    const enemy = getEnemyOwner(owner);
+    return frontier.filter((cell) => {
+      const neighbors = [
+        { x: cell.x + 1, y: cell.y },
+        { x: cell.x - 1, y: cell.y },
+        { x: cell.x, y: cell.y + 1 },
+        { x: cell.x, y: cell.y - 1 },
+      ];
+      return neighbors.some((p) => inBounds(p.x, p.y) && ownerAt(p.x, p.y) === enemy && strengthAt(p.x, p.y) >= FORTIFIED_THRESHOLD);
+    });
+  }
+
   function aiAct() {
     const affordable = Object.entries(TOOLS)
       .filter(([, spec]) => state.aiEnergy >= spec.cost)
@@ -615,8 +714,11 @@
 
     let choice = "balloon";
     const behind = state.aiTerritory + 0.05 < state.playerTerritory;
-
-    if (behind && affordable.includes("bomb")) {
+    const fortifiedFrontier = findFortifiedEnemyFrontier(OWNERS.AI);
+    const canSapper = fortifiedFrontier.length > 0 && affordable.includes("sapper");
+    if (canSapper && ((behind && Math.random() < 0.7) || (!behind && Math.random() < 0.3))) {
+      choice = "sapper";
+    } else if (behind && affordable.includes("bomb")) {
       choice = "bomb";
     } else if (behind && affordable.includes("drill")) {
       choice = "drill";
@@ -631,6 +733,11 @@
     let candidates = [];
     if (choice === "bomb") {
       candidates = findOwnerFrontier(OWNERS.AI, OWNERS.PLAYER);
+    } else if (choice === "sapper") {
+      candidates = fortifiedFrontier;
+      if (!candidates.length) {
+        candidates = findOwnerFrontier(OWNERS.AI, OWNERS.PLAYER);
+      }
     } else if (choice === "drill") {
       candidates = findOwnerFrontier(OWNERS.AI, OWNERS.NEUTRAL);
       if (!candidates.length) {
@@ -668,14 +775,25 @@
         updateBomb(tool, dt);
       } else {
         tool.tickAge += dt;
-        while (tool.tickAge >= tool.tickEvery) {
-          tool.tickAge -= tool.tickEvery;
+        while (true) {
+          const friction = getEnemyFriction(tool);
+          const tickEvery = tool.tickEvery * friction.tickMult;
+          if (tool.tickAge < tickEvery) {
+            break;
+          }
+          tool.tickAge -= tickEvery;
           if (tool.type === "balloon") {
             updateBalloon(tool);
           } else if (tool.type === "drill") {
             updateDrill(tool);
           } else if (tool.type === "chomper") {
             updateChomper(tool);
+          } else if (tool.type === "sapper") {
+            updateSapper(tool);
+          }
+
+          if (friction.ageBurn > 0) {
+            tool.age += friction.ageBurn;
           }
         }
       }
@@ -708,11 +826,11 @@
     }
 
     if (state.dominationClock.player >= DOMINATION_HOLD_SECONDS) {
-      endGame("Victory", "You held 60% map control long enough.");
+      endGame("Victory", "You held 70% map control long enough.");
       return;
     }
     if (state.dominationClock.ai >= DOMINATION_HOLD_SECONDS) {
-      endGame("Defeat", "The AI held 60% map control long enough.");
+      endGame("Defeat", "The AI held 70% map control long enough.");
       return;
     }
 
@@ -819,6 +937,15 @@
         ctx.beginPath();
         ctx.arc(cx, cy, CELL * 0.35, 0, Math.PI * 2);
         ctx.fill();
+      } else if (tool.type === "sapper") {
+        ctx.beginPath();
+        ctx.arc(cx, cy, CELL * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = tool.owner === OWNERS.PLAYER ? "#6ec9ff" : "#ff9a92";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, CELL * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -864,6 +991,8 @@
     hud.aiTerritory.textContent = `${(state.aiTerritory * 100).toFixed(1)}%`;
     hud.selectedTool.textContent = TOOLS[state.selectedTool].label;
     hud.timeLeft.textContent = `${Math.ceil(state.matchTime)}s`;
+    pauseButton.textContent = state.paused ? "Resume" : "Pause";
+    pauseButton.disabled = state.gameOver || !state.matchStarted;
 
     toolButtons.forEach((btn) => {
       const key = btn.dataset.tool;
@@ -879,7 +1008,7 @@
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    if (state.matchStarted && !state.gameOver) {
+    if (state.matchStarted && !state.gameOver && !state.paused) {
       updateEconomy(dt);
       updateTools(dt);
       updateAI(dt);
@@ -901,7 +1030,10 @@
   }
 
   function onCanvasClick(event) {
-    if (state.gameOver || !state.matchStarted) {
+    if (state.gameOver || !state.matchStarted || state.paused) {
+      if (state.paused) {
+        setMessage("Match is paused. Resume to place tools.", true);
+      }
       return;
     }
     const { x, y } = screenToCell(event);
@@ -943,6 +1075,7 @@
       }
       startMatch();
     });
+    pauseButton.addEventListener("click", togglePause);
 
     canvas.addEventListener("click", onCanvasClick);
     restartButton.addEventListener("click", () => {
