@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Colorfront v1</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="hud">
+      <div class="hud-group">
+        <span class="label">Energy</span>
+        <span id="player-energy" class="value">0</span>
+      </div>
+      <div class="hud-group">
+        <span class="label">Income</span>
+        <span id="player-income" class="value">+0/s</span>
+      </div>
+      <div class="hud-group">
+        <span class="label">Player Territory</span>
+        <span id="player-territory" class="value">0%</span>
+      </div>
+      <div class="hud-group">
+        <span class="label">AI Territory</span>
+        <span id="ai-territory" class="value">0%</span>
+      </div>
+      <div class="hud-group">
+        <span class="label">Selected Tool</span>
+        <span id="selected-tool" class="value">Balloon</span>
+      </div>
+      <div class="hud-group">
+        <span class="label">Time Left</span>
+        <span id="time-left" class="value">180s</span>
+      </div>
+    </header>
+
+    <main class="playfield-wrap">
+      <canvas id="game-canvas" width="960" height="600" aria-label="Game map"></canvas>
+      <div id="start-overlay" class="status-overlay" role="status" aria-live="polite">
+        <h2>Colorfront</h2>
+        <p>Build your frontier, fortify your territory, and out-control the AI.</p>
+        <button id="start-button" type="button">Start Game</button>
+      </div>
+      <div id="status-overlay" class="status-overlay hidden" role="status" aria-live="polite">
+        <h2 id="status-title">Victory</h2>
+        <p id="status-text">You controlled the map.</p>
+        <button id="restart-button" type="button">Restart Match</button>
+      </div>
+    </main>
+
+    <footer class="toolbar">
+      <button type="button" class="tool-btn selected" data-tool="balloon">Balloon <span>12</span></button>
+      <button type="button" class="tool-btn" data-tool="drill">Drill <span>20</span></button>
+      <button type="button" class="tool-btn" data-tool="chomper">Chomper <span>30</span></button>
+      <button type="button" class="tool-btn" data-tool="bomb">Bomb <span>30</span></button>
+      <div id="message" class="message">Click the map to place the selected tool.</div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

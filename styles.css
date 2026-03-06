@@ -1,0 +1,168 @@
+:root {
+  --bg-dark: #10203a;
+  --panel: #15284d;
+  --panel-2: #0f1d39;
+  --ink: #f4f5e8;
+  --accent: #ffe58a;
+  --player: #4bb2ff;
+  --ai: #ff7164;
+  --neutral: #687483;
+  --success: #7de06f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Trebuchet MS", "Verdana", sans-serif;
+  background:
+    radial-gradient(circle at top, #1c3a66 0%, rgba(28, 58, 102, 0.4) 45%, transparent 65%),
+    repeating-linear-gradient(135deg, #0f1e35, #0f1e35 12px, #10243e 12px, #10243e 24px);
+  color: var(--ink);
+}
+
+.shell {
+  width: min(1040px, 100%);
+  margin: 14px auto;
+  border: 3px solid #2f4f87;
+  background: linear-gradient(#1a3159, #112548);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(100px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 2px solid #2f4f87;
+  background: linear-gradient(180deg, #203e70 0%, #172d52 100%);
+}
+
+.hud-group {
+  padding: 6px 8px;
+  border: 1px solid #314f86;
+  background: rgba(9, 18, 35, 0.45);
+}
+
+.label {
+  display: block;
+  font-size: 11px;
+  color: #d8e4ff;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.playfield-wrap {
+  position: relative;
+  padding: 12px;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  border: 3px solid #3a5d9e;
+  background: #222f3b;
+  image-rendering: pixelated;
+}
+
+.status-overlay {
+  position: absolute;
+  inset: 12px;
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  text-align: center;
+  background: rgba(11, 21, 37, 0.82);
+  border: 3px solid #5f86c8;
+}
+
+.status-overlay h2 {
+  margin: 0;
+  font-size: 42px;
+  color: #ffe6a2;
+}
+
+.status-overlay p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.hidden {
+  display: none;
+}
+
+#restart-button,
+#start-button {
+  justify-self: center;
+  border: 2px solid #8ab4ff;
+  background: linear-gradient(#2b5aa0, #1a3563);
+  color: var(--ink);
+  padding: 10px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(100px, 1fr)) 1.8fr;
+  gap: 8px;
+  padding: 10px;
+  border-top: 2px solid #2f4f87;
+  background: linear-gradient(180deg, #152d52 0%, #101f3f 100%);
+}
+
+.tool-btn {
+  border: 2px solid #4f6d9f;
+  background: linear-gradient(180deg, #234472 0%, #162a4f 100%);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 8px 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tool-btn span {
+  float: right;
+  color: #ffdf9a;
+}
+
+.tool-btn.selected {
+  border-color: #ffe08a;
+  box-shadow: inset 0 0 0 2px rgba(255, 220, 111, 0.4);
+}
+
+.tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.message {
+  border: 1px solid #45659e;
+  background: rgba(10, 20, 38, 0.65);
+  padding: 10px;
+  font-size: 14px;
+  color: #e1e8f7;
+}
+
+@media (max-width: 900px) {
+  .hud {
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+  }
+
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(110px, 1fr));
+  }
+}
