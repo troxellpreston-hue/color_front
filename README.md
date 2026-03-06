@@ -1,50 +1,107 @@
-# Colorfront v1 (Colors of War-inspired)
+# Colorfront (Beta MVP)
 
-A small, faithful-inspired browser prototype of a single-screen territory control RTS in the spirit of the 1999/2001 shareware game *Colors of War*.
+Browser RTS prototype inspired by *Colors of War*: expand, fortify, sever enemy links, and capture the opposing capital zone.
 
-## v1 scope
+## Current gameplay
 
-- 1 human player vs 1 AI
-- single-screen map
-- real-time territory conversion
-- energy economy
-- 4 tools: Balloon, Drill, Chomper, Bomb
-- HUD (energy, income/sec, territory %, selected tool, timer)
-- win/loss state and restart flow
+- 1v1 on a single map (`80x50` cells)
+- Real-time cell ownership + strength (`0-100`)
+- `Fortified` cells are strength `>= 70`
+- Static capital zones centered on each base (`radius 5`)
+- Connectivity-based territory: only capital-connected territory is fully active
+- Isolated territory withers to neutral after a grace period
+- Economy (per side): `+3/s + floor(connectedOwnedCells/160) + floor(connectedFortifiedCells/45)`
+- Win condition: hold strict majority (`>50%`) of enemy capital zone for `3s`
+- No player-facing match timer
 
-## Run
+## Tools
 
-### Option 1: open directly
+- `Balloon` (`cost 12`, `lifespan 15s`, `tick 0.36s`): cheap local spread
+- `Drill` (`cost 20`, `lifespan 14s`, `tick 0.16s`): line penetration/expansion
+- `Chomper` (`cost 30`, `lifespan 8s`, `tick 0.33s`): local aggressive spread
+- `Bomb` (`cost 30`, `lifespan 1.5s`): strong neutralization AoE, low recolor chance
+- `Sapper` (`cost 24`, `lifespan 10s`, `tick 0.30s`, radius `4`): neutralize-only pulse (no direct recolor)
+- `Missile Strike` (`cost 90`, short-fuse impact): large, heavy neutralization strike
+- `Quanta Beam` (`cost 110`, `lifespan 6s`, `tick 0.22s`): directional line neutralizer
+- `Camp` (`cost 120`, stronghold): radius-3 reinforcement anchor, max 3 per side
+- `Subcapital` (`cost 220`, stronghold): radius-5 reinforcement anchor, max 1 per side
 
-Open `index.html` in a browser.
+## Territory friction (enemy cells)
 
-### Option 2: local static server
+Drill/Chomper are slowed and burn lifetime faster in enemy territory:
 
-From this folder:
+- Enemy non-fortified (`strength 1-69`): `tick x1.25`, extra age burn `+0.04`/action
+- Enemy fortified (`strength >=70`):
+  - `Drill`: `tick x1.6`, extra age burn `+0.44`/action (about 20 fortified cells max on fresh drill)
+  - `Chomper`: `tick x1.6`, extra age burn `+0.10`/action
+- Friendly/neutral: no friction penalty
 
-```bash
-python3 -m http.server 8080
-```
+## AI difficulties
 
-Then open `http://localhost:8080`.
+- `Easy`: fixed neutral baseline profile in code (not trained, not persisted)
+- `Medium`: learned profile (persisted)
+- `Hard`: learned champion profile (persisted)
+- Persisted/imported profiles are version-checked; incompatible profiles reset to the current tool baseline.
 
-## Controls
+## In-browser trainer
 
-- Click `Start Game` on the intro overlay to begin the match.
-- Click a tool button in the bottom toolbar to select it.
-- Left click on the map to place the selected tool.
-- Restart using the post-match overlay button.
+Self-play evolution is built in:
+
+- Configurable generations / candidates / games per candidate
+- Candidate evaluation with fixed seeds + side swapping
+- Opponents during eval: current champion and Easy baseline
+- Fitness: win count, tie-break by lower average win time
+- Controls: Start / Pause / Stop, speed (`1x/4x/8x/16x/32x/Instant`), watch toggle
+- Live status/leaderboard/config panels
+- AI-vs-AI timeout safety at `900s` simulation time
+
+Watch mode notes:
+
+- `Watch Current Match` on: runs at selected speed
+- `Watch Current Match` off: runs in instant simulation mode
+- Training side row above bars shows current role mapping (`Blue/Red` as `* Candidate` or `Opponent (Champion/Easy)`)
+- Income disparity row shows `Blue E + income/s`, center blue-vs-red income bar, and `Red E + income/s`
+- Territory row shows each side's total % and isolated %, with composition segments for connected fortified, connected occupied, isolated occupied, and neutral
+
+## UI
+
+- Top HUD: energy, income, territory, selected tool, difficulty, core status, pause
+- Top composition bar: blue connected fortified, blue connected occupied, blue isolated, neutral, red isolated, red connected occupied, red connected fortified
+- Bottom toolbar: tool selection + status messages
+- Training panel is hidden while a live player match is in progress; visible when match ends or while training runs
 
 ## Assumptions / Deviations from original
 
-Because complete original mechanics are not publicly documented in this repository, the following v1 mechanics are explicit assumptions:
+- This is a faithful-inspired remake, not an exact archival rules clone.
+- Capital zones are modeled as static circles and apply passive reinforcement/neutralization pulses.
+- Camp/Subcapital strongholds are inferred mechanics that can reinforce disconnected fronts and act as additional connectivity anchors while alive.
+- Territory connectivity and isolated withering are inferred mechanics added for clarity and strategic legibility.
+- Victory is capital-zone capture pressure, not timer or fixed territory-threshold hold.
 
-- Economy is simplified to passive income with mixed wide+tall scaling: `+3` per second, `+1` per 160 owned cells, and `+1` per 45 fortified cells.
-- Tool costs, lifespans, and exact conversion strengths are inferred for gameplay pacing, not archival accuracy.
-- Cells use inferred saturation strength (linear intensity) instead of binary capture; friendly influence reinforces strength, enemy influence first desaturates then flips ownership.
-- Drill direction is auto-chosen by scanning straight lanes and picking the most valuable neutral/enemy line (no manual facing input in v1).
-- Bomb behavior in v1 primarily neutralizes an area with partial recolor chance.
-- Placement is restricted to your owned cells or neutral frontier cells up to 2 tiles away in cardinal directions, with no hopping through enemy tiles.
-- Win condition combines a timed match (180 seconds) and a domination hold condition (60% control for 8 seconds).
+## Persistence
 
-These choices are made to keep v1 readable, fun, and easy to iterate while preserving the original game's documented spirit.
+When running with `server.py`, profiles persist to repo-backed JSON:
+
+- `GET /api/ai-profiles`
+- `POST /api/ai-profiles`
+
+Stored file:
+
+- `data/ai_profiles.json` (contains `medium` and `hard`; Easy is always code-defined baseline)
+
+Local storage also caches medium/hard profiles in-browser.
+
+## Run
+
+### Recommended (with persistence API)
+
+```bash
+python3 server.py
+```
+
+Open `http://127.0.0.1:8080`.
+
+### Static file mode
+
+Open `index.html` directly.  
+Game works, but repo-backed profile persistence API is unavailable.

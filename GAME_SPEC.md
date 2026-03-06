@@ -1,503 +1,251 @@
 # GAME_SPEC.md
 
-## Project framing
+## Scope
 
-This is a **faithful-inspired browser remake** of the Windows shareware game **Colors of War**.
+Colorfront is a browser, single-screen, territory-control RTS prototype with:
 
-Publicly documented facts support:
-- top-down, real-time play
-- single-screen maps
-- territory control as the objective
-- multiple colored players
-- randomly placed bases
-- placeable tools/weapons with limited lifespan
-- documented/inferred tools including gatling guns, quanta energy beams, missiles, bombs, earthquakes, chompers, rejuvenation stations, balloons, and drills
+- 1 human vs 1 AI
+- real-time simulation on an `80x50` cell grid
+- per-cell ownership and saturation strength
+- tool-based expansion and neutralization
+- tunable AI profiles and in-browser self-play training
 
-Some exact mechanics of the original are undocumented. This spec therefore separates:
-- **documented design anchors**
-- **v1 design assumptions**
-
----
-
-## 1. High-level concept
-
-The player and AI opponent compete to cover a single-screen map in their own color.
-
-Each side owns a base and accumulates a spendable resource over time.
-The player spends that resource on tools/structures placed onto the map.
-These tools either:
-- spread the owner's color
-- clear neutral space
-- damage or erase enemy color
-- support nearby owned tools
-
-The match ends when a victory condition is met.
-
----
-
-## 2. v1 target
-
-Build one polished playable prototype with:
-- 1 human player
-- 1 computer opponent
-- 1 map
-- real-time gameplay
-- 4 tool types
-- basic economy
-- readable territory percentages
-- win/loss state
-- restart flow
-
-Out of scope for v1:
-- campaign mode
-- multiple maps
-- level editor
-- multiplayer
-- advanced fog of war
-- save/load
-- audio
-- sophisticated animation systems
-
----
-
-## 3. Visual layout
-
-### 3.1 Screen structure
-
-Single screen containing:
-- top HUD bar
-- main map area
-- bottom or side build toolbar
-
-### 3.2 HUD contents
-
-Display:
-- player resource count
-- player income/sec
-- AI resource count optional (can be hidden if desired)
-- player territory %
-- AI territory %
-- selected tool
-- match timer optional
-
-### 3.3 Art direction
-
-Aim for:
-- retro shareware PC strategy feel
-- bold saturated territory colors
-- simple textured terrain background
-- chunky icons
-- readable borders and ownership cues
-
-Prefer simple vector/canvas-style rendering rather than detailed art.
-
----
-
-## 4. Core gameplay loop
-
-1. Match opens on a start overlay and begins after the player clicks Start Game.
-2. Territory starts mostly neutral.
-3. Each side gains resource automatically over time.
-4. The player selects a tool and places it on valid map space.
-5. Tools act continuously or periodically for a limited lifespan.
-6. Tools spread owner color, consume neutral space, or remove enemy color.
-7. Territory percentages update in real time.
-8. AI periodically buys and places its own tools.
-9. Match ends when timer expires or domination condition is met.
-
----
-
-## 5. Map model
-
-### 5.1 Representation
-
-Use a 2D grid or low-resolution cell map under the hood.
+## Core model
 
 Each cell stores:
-- owner: neutral / player / AI
-- optional terrain modifier
-- optional occupying tool reference
 
-### 5.2 Map size
+- `owner`: neutral / blue(player) / red(ai)
+- `strength`: `0-100`
+- `connected`: whether the cell is linked (4-direction) to that side's connectivity anchors
 
-For v1, choose a fixed grid size that feels readable and performant.
-Example:
-- 80 x 50 cells
-or similar.
+Rules:
 
-### 5.3 Terrain
+- enemy influence reduces strength first
+- ownership flips only after strength is depleted
+- `fortified` means `strength >= 70`
+- disconnected owned cells are `isolated`
 
-For v1, terrain can be mostly cosmetic.
-Optional later terrain types:
-- normal ground
-- blocked rock
-- slow-spread terrain
+## Capital zones (static)
 
-Do not complicate v1 with too many terrain effects.
+Each side has a fixed capital zone:
 
----
+- center: side spawn/base dot
+- radius: `5` cells
+- shape/location never changes during a match
 
-## 6. Bases
+Assumption:
 
-### 6.1 Function
+- capital zones passively reinforce control once per second
+- friendly cells are reinforced
+- neutral cells are recolored to low-strength friendly control
+- enemy cells are weakened toward neutral (not instantly flipped)
 
-Each side has one base.
-Base responsibilities:
-- defines initial ownership area
-- provides passive income
-- acts as faction anchor
+## Connectivity and isolation
 
-### 6.2 Placement
+Connectivity is recomputed in 4 directions.
 
-Public descriptions mention randomly placed bases.
-For v1:
-- place one player base and one AI base at deterministic but separated positions
-or
-- randomize with minimum-distance rules
+Connectivity anchors:
 
-### 6.3 Base destruction
+- main capital zone
+- living friendly stronghold zones (`Camp`, `Subcapital`)
 
-Do not implement base destruction in v1 unless needed.
-Treat the game as territory competition, not base-kill combat.
+For isolated cells:
 
----
+- no tool placement allowed on isolated owned cells
+- isolated cells cannot anchor neutral frontier placement
+- grace period: `1.5s`
+- after grace, strength decays by `8/s` toward neutral
+- reconnecting to the capital-linked blob immediately stops decay
 
-## 7. Economy
+## Economy
 
-## 7.1 Documented status
+Each side gains energy continuously from connected control only:
 
-The original clearly used selectable tools/weapons, but exact income rules are not publicly documented.
+- `+3` base
+- `+ floor(connectedOwnedCells / 160)` wide bonus
+- `+ floor(connectedFortifiedCells / 45)` tall bonus
 
-## 7.2 v1 assumption
+## Match flow and victory
 
-Use a simple passive economy with a wide+tall mix:
+- Player starts via overlay `Start Game`
+- No player-facing match timer
+- Win condition: hold strict majority (`>50%`) of enemy capital zone for `3s`
+- Loss condition: enemy holds strict majority of your capital zone for `3s`
+- Territory % remains informational only
 
-Resource name:
-- Energy
+Trainer/headless safety:
 
-Player gains:
-- base passive income every second
-- bonus proportional to owned territory (wide)
-- bonus proportional to fortified owned territory (tall)
+- hard timeout at `900s`
+- timeout resolution: connected territory %, then connected strength, then draw
 
-Recommended formula:
-- +3 energy/sec flat
-- + floor(territory_owned_cells / 160)
-- + floor(fortified_owned_cells / 45)
+## Tools
 
-Keep values easy to tune.
+### Balloon
 
-## 7.3 Costs
+- Cost `12`
+- Lifespan `15s`
+- Tick `0.36s`
+- Cheap local expansion
 
-Each tool has:
-- upfront energy cost
-- lifespan in seconds
+### Drill
 
-Costs should create meaningful tradeoffs but allow frequent actions.
+- Cost `20`
+- Lifespan `14s`
+- Tick `0.16s`
+- Strong directional/linear expansion
 
----
+### Chomper
 
-## 8. Placement rules
+- Cost `30`
+- Lifespan `8s`
+- Tick `0.33s`
+- Aggressive local spread
 
-The player can place tools by clicking the map.
+### Bomb
 
-Default rules for v1:
-- tool must be placed on non-blocked map space
-- placement is valid on owned territory
-- placement is also valid on neutral cells 1 tile from owned territory
-- placement is also valid on neutral cells 2 tiles away in cardinal directions if the intermediate tile is not enemy-owned
-- placement cannot overlap another active tool
-- invalid placement shows visual feedback
+- Cost `30`
+- Lifespan `1.5s` (short burst)
+- Primarily neutralizes area
+- Base neutralization `22`
+- Extra strip `8` on fortified targets (`>=70`)
+- Limited recolor chance (`15%`)
 
-Keep rules simple and legible.
+### Sapper
 
----
+- Cost `24`
+- Lifespan `10s`
+- Tick `0.30s`
+- Radius `4`
+- Neutralize-only pulse (`18` per affected non-neutral cell)
+- Converts to neutral when strength reaches `<=0`
 
-## 9. Tool roster for v1
+### Missile Strike
 
-We have partial evidence for several original tools. For v1, include a compact roster inspired by documented names and remembered behaviors.
+- Cost `90`
+- Lifespan `1.4s` (short fuse impact)
+- Strong large-radius neutralization
+- Better at stripping fortified enemy cells than Bomb
 
-## 9.1 Balloon
+### Quanta Beam
 
-Status:
-- inspired by player recollection of the original
+- Cost `110`
+- Lifespan `6s`
+- Tick `0.22s`
+- Directional line neutralizer with light recolor pressure
 
-Role:
-- cheap expansion tool
+### Camp (Stronghold)
+
+- Cost `120`
+- Static structure
+- Zone radius `3`
+- Pulses reinforcement/conversion even when disconnected from main capital
+- Destroyed if enemy holds strict majority of its zone for `3s`
+- Max `3` per side
+
+### Subcapital (Stronghold)
+
+- Cost `220`
+- Static structure
+- Zone radius `5`
+- Stronger pulse than Camp
+- Acts as an additional connectivity anchor while alive
+- Destroyed if enemy holds strict majority of its zone for `3s`
+- Max `1` per side
+
+## Enemy territory friction
+
+Applies to Drill/Chomper actions when tool head is in enemy cells:
+
+- Enemy non-fortified (`1-69`): tick multiplier `1.25`, extra age burn `+0.04`
+- Enemy fortified (`>=70`): tick multiplier `1.6`
+  - Drill extra age burn: `+0.44`
+  - Chomper extra age burn: `+0.10`
+
+Result target:
+
+- Fresh Drill crosses about `20` fortified enemy cells before expiry.
+
+## Placement
+
+Player placement is valid on:
+
+- connected owned cells
+- neutral cells adjacent to connected owned frontier
+- neutral cells up to 2 tiles in cardinal direction from connected territory (no enemy hop)
+
+Invalid placements are rejected with visual/message feedback.
+
+## AI profiles
+
+Profiles parameterize decision-making (tool weights, behind behavior, frontier bias, cadence, placement jitter/attempts).
+
+Difficulties:
+
+- `Easy`: fixed baseline in code, intentionally stable and non-trained
+- `Medium`: evolved profile
+- `Hard`: evolved champion profile
+
+Compatibility rule:
+
+- learned profiles are versioned with the active tool roster
+- incompatible persisted/imported profiles are reset to the current baseline template
+
+## Self-play trainer
+
+In-browser evolutionary loop:
+
+- default budget: `12` generations, `20` candidates, `10` games/candidate (user-configurable)
+- reproducible seeds
+- side-swapped evaluation
+- opponents: current champion and Easy baseline
+- ranking: wins first, avg win time tie-break
+- selection: elitism + mutation from top performers
+
+Playback modes:
+
+- watch at `1x/4x/8x/16x/32x`
+- `Instant` simulation when watch is off
+
+## UI surfaces
+
+- Top HUD: energy, income, territory %, selected tool, difficulty, core status, pause
+- Top training side designation row (training only): blue and red role labels showing candidate/opponent mapping
+- Top territory row:
+  - blue and red overall % summaries (including isolated %)
+  - center territory composition bar:
+    - blue connected fortified
+    - blue connected occupied
+    - blue isolated occupied
+    - neutral
+    - red isolated occupied
+    - red connected occupied
+    - red connected fortified
+- Top income row (training only):
+  - blue energy + income/s
+  - center income disparity bar
+  - red energy + income/s
+- Trainer panel:
+  - start/pause/stop
+  - generation/candidate/game settings
+  - speed + watch controls
+  - status, leaderboard, active config
+  - profile export/import
 
 Behavior:
-- on placement, releases periodic “paint bursts” in a small radius
-- converts neutral cells to owner color
-- weak against enemy-owned cells
 
-Cost:
-- low
+- trainer panel hides during active player matches
+- trainer panel shows while training or when match is not actively running
 
-Lifespan:
-- medium
+## Persistence
 
-Use case:
-- early expansion
+With `server.py`:
 
-## 9.2 Drill
+- API endpoints:
+  - `GET /api/ai-profiles`
+  - `POST /api/ai-profiles`
+- file-backed storage: `data/ai_profiles.json`
 
-Status:
-- inspired by player recollection of the original
+Persistence policy:
 
-Role:
-- directional penetrator / expansion tool
-
-Behavior:
-- slowly pushes a narrow line of owner color outward from its facing direction
-- can carve through neutral cells efficiently
-- weakly damages enemy color in a straight path
-
-Cost:
-- low-medium
-
-Lifespan:
-- medium
-
-Use case:
-- controlled directional expansion
-
-Implementation note:
-- if directional placement is too complex for v1, choose nearest-enemy or nearest-neutral direction automatically.
-
-## 9.3 Chomper
-
-Status:
-- explicitly named in public description
-
-Role:
-- neutral-space gobbler
-
-Behavior:
-- moves or expands locally through adjacent neutral cells
-- rapidly converts empty/neutral territory
-- poor at fighting established enemy territory
-
-Cost:
-- medium
-
-Lifespan:
-- medium
-
-Use case:
-- aggressive land grab
-
-## 9.4 Bomb
-
-Status:
-- explicitly named in public description
-
-Role:
-- area denial / enemy-color removal
-
-Behavior:
-- after short delay, clears or neutralizes a circular area
-- removes enemy ownership more effectively than it creates friendly ownership
-
-Cost:
-- medium-high
-
-Lifespan:
-- one-shot
-
-Use case:
-- disrupting concentrated enemy control
-
-## 9.5 Rejuvenation Station
-
-Status:
-- explicitly named in public description
-
-Role:
-- support structure
-
-Behavior:
-- buffs nearby friendly tools:
-  - increased rate
-  - increased lifespan
-  - or stronger conversion power
-
-Cost:
-- medium
-
-Lifespan:
-- long
-
-Use case:
-- strategic support
-
-For v1, this can be omitted if 4 tools is enough. If included, keep it simple.
-
----
-
-## 10. Tools deferred until later
-
-These are documented publicly but can be deferred until after v1:
-- Gatling gun
-- Quanta energy beam
-- Missile
-- Earthquake
-
-They can be added later as more offensive / disruptive tools.
-
----
-
-## 11. Territory conversion rules
-
-### 11.1 Cell ownership
-
-Each cell is one of:
-- neutral
-- player-owned
-- AI-owned
-
-### 11.2 Conversion priority
-
-Default rule:
-- neutral cells are easiest to convert
-- enemy cells require more influence to convert
-- friendly cells can be reinforced but do not change color
-
-### 11.3 Suggested strength model
-
-Each owned cell has a saturation/strength value.
-
-For v1:
-- strength is modeled as an inferred 0–100 value per owned cell
-- tool influence reinforces friendly strength
-- tool influence first desaturates enemy strength, then flips ownership when enemy strength is depleted
-- fortified cells (high strength) provide the tall economy bonus
-
-### 11.4 Visuals
-
-Map should visibly flood and shift in color over time.
-This is central to the game feel.
-
----
-
-## 12. Lifespan and cooldowns
-
-Public descriptions mention limited lifespans.
-
-For v1:
-- every active tool has:
-  - age
-  - max lifespan
-- expired tools disappear automatically
-
-Recommended:
-- cheap tools: 8–15 seconds
-- stronger tools: 4–10 seconds
-- support tools: 15–25 seconds
-
-Player placement can be limited only by resources for v1.
-Optional cooldowns may be added later if spam becomes excessive.
-
----
-
-## 13. AI behavior
-
-AI should be simple, readable, and tunable.
-
-Priority order:
-1. expand into nearby neutral territory
-2. if behind in territory, use disruptive tool near enemy frontier
-3. place support tool near clusters of its active tools
-4. avoid invalid overlaps
-5. spend regularly, not perfectly
-
-AI tick:
-- evaluate every 1–2 seconds
-
-AI should feel active but beatable.
-
----
-
-## 14. Victory conditions
-
-Choose one of these for v1:
-
-### Option A: timed match
-- match lasts 3 to 5 minutes
-- highest territory % at end wins
-
-### Option B: domination threshold
-- first side to reach and hold 60%+ territory for N seconds wins
-
-Recommended:
-Implement timed match first, then optionally add domination as a secondary condition.
-
----
-
-## 15. UX requirements
-
-- left click to place selected tool
-- clear selected-tool highlight
-- invalid placement feedback
-- start button before simulation begins
-- restart button after match end
-- territory percentages update in real time
-- brief tooltip or description for each tool
-
-Optional:
-- pause button
-- hover preview radius
-
----
-
-## 16. Audio and animation
-
-For v1:
-- no audio required
-- minimal animations only
-- prioritize readability over spectacle
-
-Simple effects are enough:
-- expanding circles
-- pulse rings
-- brief explosion flash
-- animated ownership shimmer optional
-
----
-
-## 17. Balancing guidance
-
-Desired feel:
-- fast experimentation
-- visible territorial swings
-- no single dominant strategy
-- early cheap expansion, later disruption and support
-
-Initial balance can be approximate.
-Tune after playtesting.
-
----
-
-## 18. Success criteria for v1
-
-The prototype is successful if:
-- it runs cleanly in browser
-- player can place tools reliably
-- map ownership visibly changes over time
-- AI plays autonomously
-- match ends correctly
-- it feels recognizably like a Colors-of-War-style territory game
-
----
-
-## 19. Assumptions and known uncertainties
-
-The following are assumptions due to incomplete public documentation:
-- exact income formula
-- exact prices and lifespans
-- exact conversion math
-- exact tool roster available per match
-- exact behavior of balloons and drills
-- exact campaign/map progression logic
-- exact UI layout and audiovisual presentation
-
-These should be documented as inferred design choices, not as confirmed facts about the original game.
+- only `medium` and `hard` are persisted
+- `easy` is always rebuilt from code baseline on load/import

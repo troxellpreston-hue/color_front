@@ -30,28 +30,120 @@
         <span id="selected-tool" class="value">Balloon</span>
       </div>
       <div class="hud-group">
-        <span class="label">Time Left</span>
-        <span id="time-left" class="value">180s</span>
+        <span class="label">AI Difficulty</span>
+        <select id="ai-difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+      <div class="hud-group">
+        <span class="label">Core Status</span>
+        <span id="core-status" class="value">Stable</span>
       </div>
       <div class="hud-group hud-action">
         <span class="label">Match Control</span>
         <button id="pause-button" type="button">Pause</button>
       </div>
     </header>
+    <section id="training-side-row" class="training-side-row hidden" aria-label="Training side designation">
+      <div id="training-blue-side" class="training-side blue">Blue: -</div>
+      <div id="training-red-side" class="training-side red">Red: -</div>
+    </section>
+    <section id="territory-row" class="territory-row" aria-label="Territory composition">
+      <div id="territory-blue-summary" class="territory-summary blue">Blue 0.0% | Iso 0.0%</div>
+      <div id="territory-bar" class="territory-bar">
+        <div id="bar-blue-fort" class="bar-segment blue-fort" title="Blue Connected Fortified"></div>
+        <div id="bar-blue" class="bar-segment blue" title="Blue Connected Occupied"></div>
+        <div id="bar-blue-iso" class="bar-segment blue-iso" title="Blue Isolated Occupied"></div>
+        <div id="bar-neutral" class="bar-segment neutral" title="Unoccupied"></div>
+        <div id="bar-red-iso" class="bar-segment red-iso" title="Red Isolated Occupied"></div>
+        <div id="bar-red" class="bar-segment red" title="Red Connected Occupied"></div>
+        <div id="bar-red-fort" class="bar-segment red-fort" title="Red Connected Fortified"></div>
+      </div>
+      <div id="territory-red-summary" class="territory-summary red">Red 0.0% | Iso 0.0%</div>
+    </section>
+    <section id="income-row" class="income-row hidden" aria-label="Income disparity">
+      <div id="income-blue-summary" class="income-summary blue">Blue E0 | +0/s</div>
+      <div id="income-bar" class="territory-bar income-track">
+        <div id="income-blue" class="bar-segment blue" title="Blue Income"></div>
+        <div id="income-red" class="bar-segment red" title="Red Income"></div>
+      </div>
+      <div id="income-red-summary" class="income-summary red">Red E0 | +0/s</div>
+    </section>
 
     <main class="playfield-wrap">
-      <canvas id="game-canvas" width="960" height="600" aria-label="Game map"></canvas>
-      <div id="start-overlay" class="status-overlay" role="status" aria-live="polite">
-        <h2>Colorfront</h2>
-        <p>Build your frontier, fortify your territory, and out-control the AI.</p>
-        <button id="start-button" type="button">Start Game</button>
-      </div>
-      <div id="status-overlay" class="status-overlay hidden" role="status" aria-live="polite">
-        <h2 id="status-title">Victory</h2>
-        <p id="status-text">You controlled the map.</p>
-        <button id="restart-button" type="button">Restart Match</button>
+      <div class="canvas-wrap">
+        <canvas id="game-canvas" width="960" height="600" aria-label="Game map"></canvas>
+        <div id="start-overlay" class="status-overlay" role="status" aria-live="polite">
+          <h2>Colorfront</h2>
+          <p>Build your frontier, fortify your territory, and out-control the AI.</p>
+          <button id="start-button" type="button">Start Game</button>
+        </div>
+        <div id="status-overlay" class="status-overlay hidden" role="status" aria-live="polite">
+          <h2 id="status-title">Victory</h2>
+          <p id="status-text">You controlled the map.</p>
+          <button id="restart-button" type="button">Restart Match</button>
+        </div>
       </div>
     </main>
+
+    <section id="trainer-panel" class="trainer-panel">
+      <div class="trainer-row">
+        <label class="label" for="train-generations">Generations</label>
+        <select id="train-generations">
+          <option value="4">4</option>
+          <option value="8">8</option>
+          <option value="12" selected>12</option>
+          <option value="16">16</option>
+          <option value="20">20</option>
+        </select>
+        <label class="label" for="train-candidates">Candidates</label>
+        <select id="train-candidates">
+          <option value="10">10</option>
+          <option value="15">15</option>
+          <option value="20" selected>20</option>
+          <option value="25">25</option>
+          <option value="30">30</option>
+        </select>
+        <label class="label" for="train-games">Games/Candidate</label>
+        <select id="train-games">
+          <option value="6">6</option>
+          <option value="8">8</option>
+          <option value="10" selected>10</option>
+          <option value="12">12</option>
+          <option value="16">16</option>
+        </select>
+      </div>
+      <div class="trainer-row">
+        <span class="label">Trainer</span>
+        <button id="train-start" type="button">Start Training</button>
+        <button id="train-pause" type="button">Pause</button>
+        <button id="train-stop" type="button">Stop</button>
+      </div>
+      <div class="trainer-row">
+        <label class="label" for="train-speed">Speed</label>
+        <select id="train-speed">
+          <option value="1">1x</option>
+          <option value="4">4x</option>
+          <option value="8">8x</option>
+          <option value="16">16x</option>
+          <option value="32">32x</option>
+          <option value="instant">Instant</option>
+        </select>
+        <label class="label inline-toggle"><input id="train-watch" type="checkbox"> Watch Current Match</label>
+      </div>
+      <div class="trainer-row">
+        <button id="train-export" type="button">Export Profiles</button>
+        <label class="label inline-toggle" for="train-import">Import Profiles</label>
+        <input id="train-import" type="file" accept="application/json">
+      </div>
+      <div class="trainer-grid">
+        <pre id="trainer-status" class="trainer-status">Trainer idle.</pre>
+        <pre id="trainer-candidates" class="trainer-status">Candidates will appear here.</pre>
+        <pre id="trainer-config" class="trainer-status">Current candidate config will appear here.</pre>
+      </div>
+    </section>
 
     <footer class="toolbar">
       <button type="button" class="tool-btn selected" data-tool="balloon">Balloon <span>12</span></button>
@@ -59,6 +151,10 @@
       <button type="button" class="tool-btn" data-tool="chomper">Chomper <span>30</span></button>
       <button type="button" class="tool-btn" data-tool="bomb">Bomb <span>30</span></button>
       <button type="button" class="tool-btn" data-tool="sapper">Sapper <span>24</span></button>
+      <button type="button" class="tool-btn" data-tool="missile">Missile <span>90</span></button>
+      <button type="button" class="tool-btn" data-tool="quanta">Quanta <span>110</span></button>
+      <button type="button" class="tool-btn" data-tool="camp">Camp <span>120</span></button>
+      <button type="button" class="tool-btn" data-tool="subcapital">Subcap <span>220</span></button>
       <div id="message" class="message">Click the map to place the selected tool.</div>
     </footer>
   </div>
